@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fix MSFT Holdings</title>
+</head>
+<body>
+    <h1>Fix MSFT Holdings</h1>
+    <p>Click the button below to fix your corrupted MSFT holding:</p>
+    <button onclick="fixMSFT()" style="padding: 20px; font-size: 16px; background: #4CAF50; color: white; border: none; cursor: pointer;">
+        FIX MSFT HOLDINGS
+    </button>
+    <div id="result" style="margin-top: 20px;"></div>
+
+    <script>
+        function fixMSFT() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p>Fixing...</p>';
+            
+            try {
+                // Get current data
+                const global = JSON.parse(localStorage.getItem('globalPortfolio') || '[]');
+                const indian = JSON.parse(localStorage.getItem('indianPortfolio') || '[]');
+                
+                console.log('BEFORE FIX:', global);
+                
+                // Fix MSFT specifically
+                const fixed = global.map(h => {
+                    if (h.symbol === 'MSFT' && h.quantity > 100) {
+                        resultDiv.innerHTML += `<p style="color: red;">🔴 FIXING MSFT: quantity ${h.quantity} → 1</p>`;
+                        return {...h, quantity: 1};
+                    }
+                    return h;
+                });
+                
+                // Fix any other corrupted quantities
+                const fullyFixed = fixed.map(h => {
+                    if (h.quantity > 100) {
+                        resultDiv.innerHTML += `<p style="color: orange;">⚠️ FIXING ${h.symbol}: quantity ${h.quantity} → 1</p>`;
+                        return {...h, quantity: 1};
+                    }
+                    return h;
+                });
+                
+                // Save fixed data
+                localStorage.setItem('globalPortfolio', JSON.stringify(fullyFixed));
+                localStorage.setItem('indianPortfolio', JSON.stringify(indian));
+                
+                resultDiv.innerHTML += '<p style="color: green; font-weight: bold;">✅ DATA FIXED! Refreshing in 2 seconds...</p>';
+                
+                setTimeout(() => {
+                    window.location.href = 'http://localhost:5173/dashboard';
+                }, 2000);
+                
+            } catch (error) {
+                resultDiv.innerHTML = '<p style="color: red;">Error: ' + error.message + '</p>';
+            }
+        }
+    </script>
+</body>
+</html>
+

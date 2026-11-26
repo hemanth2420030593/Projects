@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IdeaForge Vision AI</title>
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --surface: #1a1a1a;
+            --primary: #3b82f6;
+            --text: #ffffff;
+            --text-dim: #a1a1aa;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 800px;
+            padding: 2rem;
+        }
+        h1 { font-size: 2.5rem; margin-bottom: 0.5rem; background: linear-gradient(to right, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p.subtitle { color: var(--text-dim); margin-bottom: 2rem; }
+        
+        .card {
+            background: var(--surface);
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            border: 1px solid #333;
+        }
+        
+        textarea {
+            width: 100%;
+            background: #000;
+            border: 1px solid #333;
+            color: var(--text);
+            padding: 1rem;
+            border-radius: 8px;
+            min-height: 100px;
+            font-family: inherit;
+            margin-bottom: 1rem;
+        }
+        
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .step { opacity: 0.5; pointer-events: none; transition: opacity 0.3s; }
+        .step.active { opacity: 1; pointer-events: all; }
+        .step.done { opacity: 0.8; pointer-events: none; border-color: #10b981; }
+        
+        .json-preview {
+            background: #000;
+            padding: 1rem;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #d4d4d8;
+            overflow-x: auto;
+            max-height: 300px;
+            white-space: pre-wrap;
+        }
+        
+        .loader {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 0.5rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        video {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>IdeaForge Vision AI</h1>
+        <p class="subtitle">Turn raw ideas into cinematic product demos.</p>
+        
+        <!-- Step 1: Input -->
+        <div id="step-1" class="card active">
+            <h3>1. The Vision</h3>
+            <textarea id="idea-input" placeholder="Describe your idea (e.g., 'A smart coffee mug that tracks hydration')..."></textarea>
+            <div style="display:flex; gap:10px;">
+                <button onclick="startExplainer()" id="btn-explain" style="background:#8b5cf6; width:100%;">✨ Generate Explainer Plan</button>
+            </div>
+        </div>
+
+        <!-- Explainer Result View -->
+        <div id="explainer-view" class="card" style="display:none; border-color: #8b5cf6;">
+            <h3 style="color:#a78bfa;">Explainer Video Package</h3>
+            <div id="explainer-content" style="white-space: pre-wrap; color: #e5e7eb; font-family: sans-serif;"></div>
+            <button onclick="location.reload()" style="margin-top:1rem; background:#333;">Start Over</button>
+        </div>
+    </div>
+
+    <script>
+        async function startExplainer() {
+            const prompt = document.getElementById('idea-input').value;
+            if(!prompt) return alert("Enter an idea!");
+            
+            const btn = document.getElementById('btn-explain');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loader"></span> Generating Plan... (Gemini 2.0)';
+            
+            try {
+                const res = await fetch('/api/explain', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({prompt})
+                });
+                const data = await res.json();
+                renderExplainer(data.data);
+            } catch(e) {
+                alert("Error: " + e);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "✨ Generate Explainer Plan";
+            }
+        }
+
+        let currentPackage = null;
+
+        function renderExplainer(pkg) {
+            currentPackage = pkg; // Store globally to avoid quoting errors in HTML attributes
+            document.getElementById('step-1').style.display = 'none';
+            const view = document.getElementById('explainer-view');
+            view.style.display = 'block';
+            
+            let html = `<h4>1. Concept</h4><p>${pkg.concept_explanation}</p>`;
+            
+            html += `<h4>2. Slides</h4>`;
+            pkg.slides.forEach(s => {
+                html += `<div style="background:#111; padding:1rem; margin-bottom:1rem; border-radius:8px; border:1px solid #333;">
+                    <strong style="color:#fbbf24">Slide ${s.slide_number}: ${s.title}</strong><br>
+                    <em style="color:#888;">Purpose: ${s.purpose}</em><br><br>
+                    <strong>Visual:</strong> ${s.visual_design}<br>
+                    <strong>Animation:</strong> ${s.animation_instructions}<br>
+                    <strong>On-Screen:</strong> "${s.on_screen_text}"<br>
+                    <strong>Narration:</strong> "${s.narration}"
+                </div>`;
+            });
+            
+            html += `<h4>3. Voiceover Script</h4><div class="json-preview">${pkg.voiceover_script}</div>`;
+            html += `<h4>4. Structure</h4><p>${pkg.final_video_structure}</p>`;
+            
+            // Add Produce Button - NOW USES GLOBAL VARIABLE
+            html += `<br><button id="btn-produce" onclick="produceVideo()" style="background:#10b981; font-size:1.1rem; padding:12px 24px; width:100%;">🎬 Produce Final Video</button>`;
+            html += `<div id="production-status" style="margin-top:15px; padding:15px; background:#1e1e1e; border-radius:6px; display:none;">
+                <span class="loader"></span> <span style="color:#fbbf24; font-weight:bold;">Generating Assets & Animation...</span><br>
+                <div style="margin-top:5px; font-size:0.9em; color:#888;">This involves generating heavy 1080p images and rendering video. Please wait approx 60-90 seconds.</div>
+            </div>`;
+            
+            document.getElementById('explainer-content').innerHTML = html;
+            window.scrollTo(0,0);
+        }
+
+        async function produceVideo() {
+             if (!currentPackage) return alert("No plan loaded!");
+             
+             const btn = document.getElementById('btn-produce');
+             const status = document.getElementById('production-status');
+             
+             btn.disabled = true;
+             btn.innerText = "Processing...";
+             status.style.display = 'block';
+             
+             try {
+                 const res = await fetch('/api/produce_explainer', {
+                     method: 'POST',
+                     headers: {'Content-Type': 'application/json'},
+                     body: JSON.stringify(currentPackage)
+                 });
+                 const data = await res.json();
+                 
+                 if(data.status === 'success') {
+                     status.innerHTML = `<div style="text-align:center; padding:20px;">
+                        <h3 style="color:#10b981">✅ Video Ready!</h3>
+                        <video controls src="/outputs/${data.video_path.split('/').pop()}" style="width:100%; margin-top:1rem; border:2px solid #10b981; border-radius:8px; box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);"></video>
+                        <br><br>
+                        <a href="/outputs/${data.video_path.split('/').pop()}" target="_blank" style="color:#10b981; text-decoration:none;">Download MP4</a>
+                     </div>`;
+                     btn.style.display = 'none';
+                 } else {
+                     status.innerText = "Error: " + data.detail;
+                 }
+             } catch(e) {
+                 status.innerText = "Error: " + e;
+             }
+        }
+    </script>
+</body>
+</html>
